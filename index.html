@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fechamento Contábil — Painel</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a1a; font-size: 14px; min-height: 100vh; }
+a { color: #185FA5; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Setup screen */
+#setupScreen {
+  display: none; min-height: 100vh; align-items: center; justify-content: center;
+  background: #f5f5f3;
+}
+.setup-card {
+  background: #fff; border: 1px solid #e5e5e5; border-radius: 14px;
+  padding: 36px 40px; width: 440px; max-width: 95vw;
+}
+.setup-card h2 { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+.setup-card .desc { font-size: 13px; color: #666; margin-bottom: 24px; line-height: 1.6; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12px; font-weight: 500; color: #555; margin-bottom: 6px; }
+.field input {
+  width: 100%; padding: 8px 12px; border: 1px solid #d0d0d0; border-radius: 8px;
+  font-size: 13px; outline: none; transition: border-color 0.15s;
+}
+.field input:focus { border-color: #378ADD; }
+.field .hint { font-size: 11px; color: #999; margin-top: 4px; }
+.btn-primary {
+  width: 100%; padding: 10px; background: #378ADD; color: #fff; border: none;
+  border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer;
+  transition: background 0.15s; margin-top: 8px;
+}
+.btn-primary:hover { background: #185FA5; }
+.setup-footer { font-size: 11px; color: #aaa; text-align: center; margin-top: 16px; }
+
+/* Config bar */
+#configBar {
+  background: #fff; border-bottom: 1px solid #e5e5e5;
+  padding: 10px 28px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+#configBar label { font-size: 12px; color: #666; white-space: nowrap; }
+#issueKeyInput {
+  font-size: 13px; padding: 5px 10px; border: 1px solid #d0d0d0;
+  border-radius: 6px; width: 130px; font-family: monospace; text-transform: uppercase;
+  outline: none; transition: border-color 0.15s;
+}
+#issueKeyInput:focus { border-color: #378ADD; }
+#btnLoad {
+  font-size: 12px; padding: 5px 14px; border: none;
+  border-radius: 6px; background: #378ADD; color: #fff; cursor: pointer; font-weight: 500;
+}
+#btnLoad:hover { background: #185FA5; }
+.config-sep { color: #d0d0d0; }
+#btnCredentials { font-size: 12px; padding: 5px 12px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff; color: #555; cursor: pointer; }
+#btnCredentials:hover { background: #f5f5f3; }
+.config-hint { font-size: 11px; color: #aaa; margin-left: auto; }
+
+/* Header */
+header {
+  background: #fff; border-bottom: 1px solid #e5e5e5;
+  padding: 12px 28px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+header h1 { font-size: 15px; font-weight: 600; }
+.badge { background: #FAEEDA; color: #633806; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.updated-at { font-size: 11px; color: #999; }
+button#reload { font-size: 12px; padding: 5px 12px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff; color: #333; cursor: pointer; }
+button#reload:hover { background: #f5f5f3; }
+
+/* States */
+#loading { display: none; flex-direction: column; align-items: center; justify-content: center; padding: 60px; gap: 14px; color: #666; }
+.spinner { width: 32px; height: 32px; border: 3px solid #e5e5e5; border-top-color: #378ADD; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#emptyState { display: none; flex-direction: column; align-items: center; justify-content: center; padding: 60px; gap: 10px; color: #999; font-size: 13px; }
+#emptyState .icon { font-size: 36px; }
+#errorMsg { display: none; background: #FCEBEB; border: 1px solid #F09595; border-radius: 10px; padding: 14px; margin: 20px; color: #501313; font-size: 13px; }
+
+/* Dashboard */
+#dashboard { display: none; }
+.container { max-width: 1080px; margin: 0 auto; padding: 20px 28px; }
+
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+.card { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 14px 16px; text-align: center; }
+.card .lbl { font-size: 11px; color: #888; margin-bottom: 5px; }
+.card .val { font-size: 26px; font-weight: 600; line-height: 1; }
+.card .sub { font-size: 10px; color: #aaa; margin-top: 4px; }
+.c-danger .val { color: #A32D2D; }
+.c-warn   .val { color: #633806; }
+.c-ok     .val { color: #27500A; }
+.c-blue   .val { color: #0C447C; }
+
+.alert-box { background: #FEF3C7; border: 1px solid #F59E0B; border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; }
+.alert-box h3 { font-size: 12px; font-weight: 600; color: #92400E; margin-bottom: 8px; }
+.alert-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.alert-pill { background: #fff; border: 1px solid #F59E0B; border-radius: 6px; padding: 4px 10px; font-size: 11px; color: #78350F; }
+
+.charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.chart-box { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 16px; }
+.chart-box h2 { font-size: 11px; font-weight: 500; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 11px; color: #666; }
+.legend span { display: flex; align-items: center; gap: 5px; }
+.dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+.gantt-box { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+.gantt-box h2 { font-size: 11px; font-weight: 500; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.table-box { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+.table-box h2 { font-size: 11px; font-weight: 500; color: #888; padding: 14px 16px 0; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead th { background: #f9f9f7; padding: 9px 12px; text-align: left; font-weight: 500; color: #666; border-bottom: 1px solid #e5e5e5; font-size: 11px; white-space: nowrap; }
+thead th:last-child { text-align: right; }
+tbody td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; color: #333; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #fafaf8; }
+td:last-child { text-align: right; font-weight: 600; }
+
+.status-badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.s-afazer    { background: #E6F1FB; color: #0C447C; }
+.s-andamento { background: #FAEEDA; color: #633806; }
+.s-concluido { background: #EAF3DE; color: #27500A; }
+.days-urg  { color: #A32D2D; }
+.days-aten { color: #854F0B; }
+.days-ok   { color: #185FA5; }
+.days-done { color: #27500A; }
+
+footer { text-align: center; font-size: 11px; color: #aaa; padding: 16px; }
+</style>
+</head>
+<body>
+
+<!-- Setup screen (primeiro acesso) -->
+<div id="setupScreen">
+  <div class="setup-card">
+    <h2>Fechamento Contábil</h2>
+    <p class="desc">
+      Configure suas credenciais do Jira para acessar o painel.<br>
+      Elas ficam salvas <strong>apenas no seu navegador</strong> — nunca são enviadas a nenhum servidor além do Jira.
+    </p>
+    <div class="field">
+      <label>E-mail do Jira</label>
+      <input type="email" id="setupEmail" placeholder="seu@madeiramadeira.com.br" />
+    </div>
+    <div class="field">
+      <label>API Token do Jira</label>
+      <input type="password" id="setupToken" placeholder="Cole o token aqui" />
+      <div class="hint">
+        Gere em: <a href="https://id.atlassian.com/manage-api-tokens" target="_blank">id.atlassian.com/manage-api-tokens</a>
+      </div>
+    </div>
+    <div class="field">
+      <label>Chave do issue de fechamento</label>
+      <input type="text" id="setupIssueKey" placeholder="ex: FCSC-2713" style="text-transform:uppercase;font-family:monospace;" />
+      <div class="hint">Você pode trocar isso a cada mês depois de entrar.</div>
+    </div>
+    <button class="btn-primary" id="btnSetup">Entrar no painel</button>
+    <p id="setupError" style="color:#A32D2D;font-size:12px;margin-top:10px;display:none;"></p>
+    <p class="setup-footer">MadeiraMadeira · Contabilidade</p>
+  </div>
+</div>
+
+<!-- Config bar -->
+<div id="configBar" style="display:none;">
+  <label for="issueKeyInput">Issue pai:</label>
+  <input type="text" id="issueKeyInput" placeholder="ex: FCSC-2713" maxlength="20" />
+  <button id="btnLoad">Carregar</button>
+  <span class="config-sep">·</span>
+  <button id="btnCredentials">🔑 Trocar credenciais</button>
+  <span class="config-hint" id="configHint"></span>
+</div>
+
+<header id="appHeader" style="display:none;">
+  <div>
+    <div style="font-size:10px;color:#aaa;margin-bottom:3px;">
+      <a id="headerLink" href="#" target="_blank">—</a> · Fechamento CSC
+    </div>
+    <h1>Fechamento Contábil — Painel de Indicadores</h1>
+  </div>
+  <span class="badge">EM ANDAMENTO</span>
+  <div class="header-right">
+    <span class="updated-at" id="updatedAt"></span>
+    <button id="reload">↻ Atualizar</button>
+  </div>
+</header>
+
+<div id="emptyState">
+  <div class="icon">📋</div>
+  <span>Digite a chave do issue de fechamento acima para carregar o painel.</span>
+</div>
+<div id="loading"><div class="spinner"></div><span>Buscando dados do Jira…</span></div>
+<div id="errorMsg"></div>
+
+<div id="dashboard">
+  <div class="container">
+    <div class="cards">
+      <div class="card c-blue"><div class="lbl">Total</div><div class="val" id="cTotal">—</div><div class="sub">subtarefas</div></div>
+      <div class="card c-ok"><div class="lbl">Concluídas</div><div class="val" id="cConcluidas">—</div><div class="sub" id="cConcluidasSub"></div></div>
+      <div class="card c-danger"><div class="lbl">Urgentes (≤3 dias)</div><div class="val" id="cUrgentes">—</div><div class="sub" id="cUrgentesSub"></div></div>
+      <div class="card c-warn"><div class="lbl">Deadline mais próximo</div><div class="val" id="cDeadline">—</div><div class="sub" id="cDeadlineSub"></div></div>
+    </div>
+    <div id="alertBox" class="alert-box" style="display:none;">
+      <h3>⚠ Tarefas urgentes — prazo em até 3 dias</h3>
+      <div class="alert-pills" id="alertPills"></div>
+    </div>
+    <div class="charts-row">
+      <div class="chart-box">
+        <h2>Urgência por deadline</h2>
+        <div style="position:relative;height:200px;"><canvas id="chartUrgencia" role="img" aria-label="Distribuição por urgência"></canvas></div>
+        <div class="legend" style="justify-content:center;margin-top:12px;">
+          <span><span class="dot" style="background:#E24B4A;"></span>Urgente ≤3d</span>
+          <span><span class="dot" style="background:#EF9F27;"></span>Atenção 4–5d</span>
+          <span><span class="dot" style="background:#378ADD;"></span>OK 6+d</span>
+          <span><span class="dot" style="background:#639922;"></span>Concluído</span>
+        </div>
+      </div>
+      <div class="chart-box">
+        <h2>Carga por responsável</h2>
+        <div style="position:relative;height:200px;"><canvas id="chartCarga" role="img" aria-label="Tarefas por responsável"></canvas></div>
+        <div class="legend">
+          <span><span class="dot" style="background:#E24B4A;"></span>Urgente</span>
+          <span><span class="dot" style="background:#EF9F27;"></span>Atenção</span>
+          <span><span class="dot" style="background:#378ADD;"></span>OK</span>
+          <span><span class="dot" style="background:#639922;"></span>Concluído</span>
+        </div>
+      </div>
+    </div>
+    <div class="gantt-box">
+      <h2>Linha do tempo — previsão início → entrega</h2>
+      <div id="ganttWrap" style="position:relative;"><canvas id="chartTimeline" role="img" aria-label="Gantt das subtarefas"></canvas></div>
+      <div class="legend" style="margin-top:12px;">
+        <span><span class="dot" style="background:#E24B4A;"></span>Urgente</span>
+        <span><span class="dot" style="background:#EF9F27;"></span>Atenção / Em andamento</span>
+        <span><span class="dot" style="background:#378ADD;"></span>OK</span>
+        <span><span class="dot" style="background:#639922;"></span>Concluído</span>
+      </div>
+    </div>
+    <div class="table-box">
+      <h2>Detalhe completo — ordenado por prazo</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:90px;">Chave</th>
+            <th>Resumo</th>
+            <th style="width:110px;">Responsável</th>
+            <th style="width:95px;">Prev. início</th>
+            <th style="width:95px;">Prev. entrega</th>
+            <th style="width:105px;">Status</th>
+            <th style="width:70px;">Dias p/ prazo</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaCorpo"></tbody>
+      </table>
+    </div>
+  </div>
+  <footer>Fechamento CSC · MadeiraMadeira · <span id="footerKey"></span></footer>
+</div>
+
+<script>
+const JIRA_BASE = 'https://madeiramadeira.atlassian.net';
+const K = { email:'fcsc_email', token:'fcsc_token', key:'fcsc_issue_key' };
+
+let chartU = null, chartC = null, chartT = null;
+
+// Helpers
+const get = k => localStorage.getItem(k) || '';
+const set = (k,v) => localStorage.setItem(k, v);
+
+const fmt = iso => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) + ' ' +
+         d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+};
+const fmtDate = iso => iso ? new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : '—';
+
+const urgColor = (dias, status) => {
+  const s = (status||'').toLowerCase();
+  if (s.includes('conclu')||s==='done'||s==='resolvido') return '#639922';
+  if (s.includes('andamento')) return '#EF9F27';
+  if (dias<=3) return '#E24B4A';
+  if (dias<=5) return '#EF9F27';
+  return '#378ADD';
+};
+const urgClass = (dias, status) => {
+  const s = (status||'').toLowerCase();
+  if (s.includes('conclu')||s==='done'||s==='resolvido') return 'concluido';
+  if (dias<=3) return 'urgente';
+  if (dias<=5) return 'atencao';
+  return 'ok';
+};
+
+// Jira API call
+async function jiraFetch(email, token, issueKey) {
+  const fields = 'summary,status,assignee,updated,customfield_11345,customfield_18513';
+  const jql    = encodeURIComponent(`parent = ${issueKey} ORDER BY created ASC`);
+  const url    = `${JIRA_BASE}/rest/api/3/search?jql=${jql}&fields=${fields}&maxResults=100`;
+  const auth   = btoa(`${email}:${token}`);
+
+  const res = await fetch(url, {
+    headers: { 'Authorization': `Basic ${auth}`, 'Accept': 'application/json' }
+  });
+
+  if (res.status === 401) throw new Error('Credenciais inválidas. Verifique e-mail e API token.');
+  if (res.status === 400) throw new Error(`Issue "${issueKey}" não encontrado ou sem subtarefas.`);
+  if (!res.ok) throw new Error(`Erro ${res.status} ao buscar dados do Jira.`);
+
+  const data = await res.json();
+  if (!data.issues?.length) throw new Error(`Nenhuma subtarefa encontrada para ${issueKey}.`);
+  return data.issues;
+}
+
+// Render dashboard
+function render(jiraIssues, issueKey) {
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+
+  const issues = jiraIssues.map(n => {
+    const status  = n.fields.status?.name || 'A fazer';
+    const inicio  = n.fields.customfield_11345 || null;
+    const entrega = n.fields.customfield_18513 || null;
+    const dias    = entrega ? Math.round((new Date(entrega)-hoje)/86400000) : 99;
+    return { key:n.key, summary:n.fields.summary, status, assignee:n.fields.assignee?.displayName||'Sem responsável', inicio, entrega, dias, urg:urgClass(dias,status) };
+  });
+
+  const total      = issues.length;
+  const concluidas = issues.filter(i=>i.urg==='concluido').length;
+  const urgentes   = issues.filter(i=>i.urg==='urgente').length;
+  const pct        = total ? Math.round(concluidas/total*100) : 0;
+  const proxima    = [...issues].filter(i=>i.entrega&&i.urg!=='concluido').sort((a,b)=>a.dias-b.dias)[0];
+
+  document.getElementById('cTotal').textContent        = total;
+  document.getElementById('cConcluidas').textContent   = pct+'%';
+  document.getElementById('cConcluidasSub').textContent = `${concluidas} de ${total} concluídas`;
+  document.getElementById('cUrgentes').textContent     = urgentes;
+  document.getElementById('cUrgentesSub').textContent  = urgentes>0?'requer atenção agora':'tudo sob controle';
+  document.getElementById('cDeadline').textContent     = proxima ? fmtDate(proxima.entrega) : '—';
+  document.getElementById('cDeadlineSub').textContent  = proxima ? `${proxima.dias}d · ${proxima.summary.substring(0,18)}` : '';
+  document.getElementById('headerLink').href = `${JIRA_BASE}/browse/${issueKey}`;
+  document.getElementById('headerLink').textContent = issueKey;
+  document.getElementById('footerKey').textContent = issueKey;
+
+  // Alert
+  const urgList = issues.filter(i=>i.urg==='urgente');
+  const alertBox = document.getElementById('alertBox');
+  if (urgList.length>0) {
+    alertBox.style.display = 'block';
+    document.getElementById('alertPills').innerHTML = urgList.map(i=>
+      `<span class="alert-pill"><a href="${JIRA_BASE}/browse/${i.key}" target="_blank">${i.key}</a> · ${i.summary.substring(0,22)} · ${i.assignee.split(' ')[0]} · ${fmt(i.entrega)}</span>`
+    ).join('');
+  } else {
+    alertBox.style.display = 'none';
+  }
+
+  if (chartU) chartU.destroy();
+  if (chartC) chartC.destroy();
+  if (chartT) chartT.destroy();
+
+  const uc = {urgente:0,atencao:0,ok:0,concluido:0};
+  issues.forEach(i=>uc[i.urg]++);
+
+  chartU = new Chart(document.getElementById('chartUrgencia'), {
+    type:'doughnut',
+    data:{ labels:['Urgente (≤3d)','Atenção (4–5d)','OK (6+d)','Concluído'], datasets:[{data:[uc.urgente,uc.atencao,uc.ok,uc.concluido], backgroundColor:['#E24B4A','#EF9F27','#378ADD','#639922'], borderWidth:2, borderColor:'#fff'}] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'65%', plugins:{legend:{display:false}} }
+  });
+
+  const pessoas = [...new Set(issues.map(i=>i.assignee))].sort();
+  const cd = pessoas.map(p=>({
+    urgente:  issues.filter(i=>i.assignee===p&&i.urg==='urgente').length,
+    atencao:  issues.filter(i=>i.assignee===p&&i.urg==='atencao').length,
+    ok:       issues.filter(i=>i.assignee===p&&i.urg==='ok').length,
+    concluido:issues.filter(i=>i.assignee===p&&i.urg==='concluido').length,
+  }));
+
+  chartC = new Chart(document.getElementById('chartCarga'), {
+    type:'bar',
+    data:{ labels:pessoas.map(p=>p.split(' ')[0]), datasets:[
+      {label:'Urgente',  data:cd.map(d=>d.urgente),   backgroundColor:'#E24B4A', borderRadius:3},
+      {label:'Atenção',  data:cd.map(d=>d.atencao),   backgroundColor:'#EF9F27', borderRadius:3},
+      {label:'OK',       data:cd.map(d=>d.ok),        backgroundColor:'#378ADD', borderRadius:3},
+      {label:'Concluído',data:cd.map(d=>d.concluido), backgroundColor:'#639922', borderRadius:3},
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{stacked:true,ticks:{font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{stepSize:1,font:{size:11}}}} }
+  });
+
+  const withDates = [...issues].filter(i=>i.inicio&&i.entrega).sort((a,b)=>new Date(a.inicio)-new Date(b.inicio));
+  if (withDates.length>0) {
+    const allTs = withDates.flatMap(i=>[new Date(i.inicio).getTime(),new Date(i.entrega).getTime()]);
+    const minD  = new Date(Math.min(...allTs)); minD.setDate(minD.getDate()-1);
+    const maxD  = new Date(Math.max(...allTs)); maxD.setDate(maxD.getDate()+1);
+    document.getElementById('ganttWrap').style.height = Math.max(280,withDates.length*26+60)+'px';
+    chartT = new Chart(document.getElementById('chartTimeline'), {
+      type:'bar',
+      data:{ labels:withDates.map(i=>i.key), datasets:[
+        {label:'offset', data:withDates.map(i=>(new Date(i.inicio).getTime()-minD.getTime())/86400000), backgroundColor:'transparent', borderColor:'transparent', borderWidth:0, stack:'g'},
+        {label:'dur',    data:withDates.map(i=>Math.max(0.3,(new Date(i.entrega).getTime()-new Date(i.inicio).getTime())/86400000)), backgroundColor:withDates.map(i=>urgColor(i.dias,i.status)), borderWidth:0, borderRadius:3, stack:'g'}
+      ]},
+      options:{
+        indexAxis:'y', responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false}, tooltip:{callbacks:{title:items=>withDates[items[0].dataIndex]?.summary, label:item=>{ if(item.datasetIndex===0)return null; const i=withDates[item.dataIndex]; return[`Início: ${fmt(i.inicio)}`,`Entrega: ${fmt(i.entrega)}`,`Resp: ${i.assignee.split(' ')[0]}`,`Dias: ${i.dias}`]; }}, filter:item=>item.datasetIndex===1}},
+        scales:{
+          x:{stacked:true,min:0,max:(maxD.getTime()-minD.getTime())/86400000,ticks:{font:{size:10},autoSkip:false,maxRotation:0,callback:v=>{const d=new Date(minD.getTime()+v*86400000);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});}},grid:{color:'#f0f0f0'}},
+          y:{stacked:true,ticks:{font:{size:11}}}
+        }
+      }
+    });
+  }
+
+  const tbody = document.getElementById('tabelaCorpo');
+  tbody.innerHTML='';
+  [...issues].sort((a,b)=>a.dias-b.dias).forEach(i=>{
+    const s=(i.status||'').toLowerCase();
+    const bc=s.includes('conclu')||s==='done'?'s-concluido':s.includes('andamento')?'s-andamento':'s-afazer';
+    const dc=i.urg==='concluido'?'days-done':i.urg==='urgente'?'days-urg':i.urg==='atencao'?'days-aten':'days-ok';
+    const dt=i.urg==='concluido'?'✓':i.entrega?i.dias+'d':'—';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><a href="${JIRA_BASE}/browse/${i.key}" target="_blank" style="font-size:11px;">${i.key}</a></td><td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i.summary}</td><td style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i.assignee.split(' ')[0]}</td><td style="color:#666;font-size:11px;">${fmt(i.inicio)}</td><td style="color:#666;font-size:11px;">${fmt(i.entrega)}</td><td><span class="status-badge ${bc}">${i.status}</span></td><td class="${dc}">${dt}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('updatedAt').textContent =
+    'Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+
+// Load data
+async function load(issueKey) {
+  const key   = (issueKey||'').trim().toUpperCase();
+  const email = get(K.email);
+  const token = get(K.token);
+  if (!key||!email||!token) return;
+
+  set(K.key, key);
+  document.getElementById('issueKeyInput').value = key;
+
+  document.getElementById('emptyState').style.display  = 'none';
+  document.getElementById('dashboard').style.display   = 'none';
+  document.getElementById('appHeader').style.display   = 'none';
+  document.getElementById('errorMsg').style.display    = 'none';
+  document.getElementById('loading').style.display     = 'flex';
+
+  try {
+    const issues = await jiraFetch(email, token, key);
+    render(issues, key);
+    document.getElementById('loading').style.display   = 'none';
+    document.getElementById('appHeader').style.display = 'flex';
+    document.getElementById('dashboard').style.display = 'block';
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    const el = document.getElementById('errorMsg');
+    el.style.display='block';
+    el.textContent='⚠ '+e.message;
+  }
+}
+
+// Show app (after credentials saved)
+function showApp() {
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('configBar').style.display   = 'flex';
+  document.getElementById('configHint').textContent    = get(K.email);
+  const key = get(K.key);
+  if (key) {
+    document.getElementById('issueKeyInput').value = key;
+    load(key);
+  } else {
+    document.getElementById('emptyState').style.display = 'flex';
+  }
+}
+
+// Setup submit
+document.getElementById('btnSetup').addEventListener('click', async () => {
+  const email = document.getElementById('setupEmail').value.trim();
+  const token = document.getElementById('setupToken').value.trim();
+  const key   = document.getElementById('setupIssueKey').value.trim().toUpperCase();
+  const errEl = document.getElementById('setupError');
+
+  if (!email||!token||!key) { errEl.textContent='Preencha todos os campos.'; errEl.style.display='block'; return; }
+  errEl.style.display='none';
+  document.getElementById('btnSetup').textContent='Verificando…';
+  document.getElementById('btnSetup').disabled=true;
+
+  try {
+    await jiraFetch(email, token, key);
+    set(K.email,email); set(K.token,token); set(K.key,key);
+    showApp();
+  } catch(e) {
+    errEl.textContent='⚠ '+e.message;
+    errEl.style.display='block';
+    document.getElementById('btnSetup').textContent='Entrar no painel';
+    document.getElementById('btnSetup').disabled=false;
+  }
+});
+
+document.getElementById('btnLoad').addEventListener('click', ()=>load(document.getElementById('issueKeyInput').value));
+document.getElementById('issueKeyInput').addEventListener('keydown', e=>{ if(e.key==='Enter') load(document.getElementById('issueKeyInput').value); });
+document.getElementById('reload').addEventListener('click', ()=>load(document.getElementById('issueKeyInput').value));
+document.getElementById('btnCredentials').addEventListener('click', ()=>{
+  localStorage.removeItem(K.email); localStorage.removeItem(K.token);
+  location.reload();
+});
+
+// Init
+if (get(K.email) && get(K.token)) {
+  showApp();
+} else {
+  document.getElementById('setupScreen').style.display='flex';
+}
+</script>
+</body>
+</html>
